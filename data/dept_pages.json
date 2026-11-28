@@ -1,1 +1,62 @@
-{"rows": [{"Order": 1, "Platform": "Facebook", "Name": "Bihar Energy (BSPHCL)", "Handle": "/BiharEnergy", "URL": "https://www.facebook.com/BiharEnergy", "Status": "Login wall", "Followers": null, "Followers Shown": null, "Following": null, "Last Post": null}, {"Order": 2, "Platform": "Facebook", "Name": "Energy Department, Bihar", "Handle": "/BiharEnergyDept", "URL": "https://www.facebook.com/BiharEnergyDept", "Status": "Public page", "Followers": 39792, "Followers Shown": "39,792", "Following": null, "Last Post": "2026-11-27"}, {"Order": 3, "Platform": "X", "Name": "Energy Department Govt. of Bihar", "Handle": "@EnergyBihar", "URL": "https://x.com/EnergyBihar", "Status": "Active", "Followers": 36500, "Followers Shown": "36.5K", "Following": 15, "Last Post": null}, {"Order": 4, "Platform": "X", "Name": "Bihar State Power Holding Company Limited", "Handle": "@BiharEnergy", "URL": "https://x.com/BiharEnergy", "Status": "Active", "Followers": 54900, "Followers Shown": "54.9K", "Following": 100, "Last Post": null}], "meta": [{"label": "Checked on", "value": "28 Nov 2026, 08:05 IST"}, {"label": "Method", "value": "Public pages read without login. X shows follower counts rounded (e.g. 36.5K), so Followers holds that rounded value. Facebook last post from the newest public post (\"13h\" on 28 Nov 2026 = 27 Nov 2026)."}]}
+{
+ "rows": [
+  {
+   "Order": 1,
+   "Platform": "Facebook",
+   "Name": "Bihar Energy (BSPHCL)",
+   "Handle": "/BiharEnergy",
+   "URL": "https://www.facebook.com/BiharEnergy",
+   "Status": "Login wall",
+   "Followers": null,
+   "Followers Shown": null,
+   "Following": null,
+   "Last Post": null
+  },
+  {
+   "Order": 2,
+   "Platform": "Facebook",
+   "Name": "Energy Department, Bihar",
+   "Handle": "/BiharEnergyDept",
+   "URL": "https://www.facebook.com/BiharEnergyDept",
+   "Status": "Login wall",
+   "Followers": null,
+   "Followers Shown": null,
+   "Following": null,
+   "Last Post": null
+  },
+  {
+   "Order": 3,
+   "Platform": "X",
+   "Name": "Energy Department Govt. of Bihar",
+   "Handle": "@EnergyBihar",
+   "URL": "https://x.com/EnergyBihar",
+   "Status": "Active",
+   "Followers": 36500,
+   "Followers Shown": "36.5K",
+   "Following": 15,
+   "Last Post": null
+  },
+  {
+   "Order": 4,
+   "Platform": "X",
+   "Name": "Bihar State Power Holding Company Limited",
+   "Handle": "@BiharEnergy",
+   "URL": "https://x.com/BiharEnergy",
+   "Status": "Active",
+   "Followers": 54900,
+   "Followers Shown": "54.9K",
+   "Following": 100,
+   "Last Post": null
+  }
+ ],
+ "meta": [
+  {
+   "label": "Checked on",
+   "value": "28 Nov 2026, 08:56 IST"
+  },
+  {
+   "label": "Method",
+   "value": "Public pages read without login. X shows follower counts rounded (e.g. 36.5K)."
+  }
+ ]
+}
