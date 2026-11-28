@@ -7,7 +7,7 @@ const SHEET_ID = process.env.SHEET_ID || '1bcmMuP-yzm1y7tSlR19b3SGx3Upxko0pu6J-L
 const SHEET_TAB = process.env.SHEET_TAB || 'Divisions';
 // Optional: a CSV link of the division list (repository secret DIVISIONS_CSV_URL).
 const SHEET_CSV_URL = process.env.DIVISIONS_CSV_URL ||
-  `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_TAB)}`;
+  `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(SHEET_TAB)}`;
 
 const DEPT = [
   {Order: 1, Platform: 'Facebook', Name: 'Bihar Energy (BSPHCL)', Handle: '/BiharEnergy', URL: 'https://www.facebook.com/BiharEnergy'},
@@ -42,7 +42,7 @@ export function istNow() { return new Date(Date.now() + 5.5 * 3600e3); } // shif
 export function postDate(txt, now = istNow()) {
   if (!txt) return null;
   const s = txt.trim();
-  let m = s.match(/^(\d+)\s*([mhdw])\b/);
+  let m = s.match(/^(\d+)\s*([mhdw])(?![a-z])/);
   if (m) {
     const ms = {m: 6e4, h: 36e5, d: 864e5, w: 6048e5}[m[2]] * Number(m[1]);
     return new Date(now.getTime() - ms).toISOString().slice(0, 10);
@@ -50,9 +50,14 @@ export function postDate(txt, now = istNow()) {
   if (/^yesterday/i.test(s)) return new Date(now.getTime() - 864e5).toISOString().slice(0, 10);
   m = s.match(/^([A-Z][a-z]+) (\d{1,2})(?:,? (\d{4}))?/);
   if (m && MONTHS.includes(m[1])) {
+    const mi = MONTHS.indexOf(m[1]);
+    let day = Number(m[2]);
+    const dim = new Date(Date.UTC(2024, mi + 1, 0)).getUTCDate();
+    if (day > dim || day < 1) day = Number(m[2][0]); // "October 77w" = "October 7" + "7w"
+    if (!day) return null;
     let y = m[3] ? Number(m[3]) : now.getUTCFullYear();
-    let d = new Date(Date.UTC(y, MONTHS.indexOf(m[1]), Number(m[2])));
-    if (!m[3] && d > now) d = new Date(Date.UTC(y - 1, MONTHS.indexOf(m[1]), Number(m[2])));
+    let d = new Date(Date.UTC(y, mi, day));
+    if (!m[3] && d > now) d = new Date(Date.UTC(y - 1, mi, day));
     return d.toISOString().slice(0, 10);
   }
   return null;
@@ -94,8 +99,9 @@ async function readFB(ctx, url) {
       const fm = desc.match(/([\d,.]+[KkMm]?) followers?/);
       if (fm) {
         const name = (await p.locator('h1').first().innerText().catch(() => '')).replace(/\s*Verified account\s*$/i, '').trim();
-        const when = await p.locator('a[href*="story_fbid"], a[href*="/posts/"]').first().innerText({timeout: 3000}).catch(() => '');
-        return {status: 'Public page', name: name || desc.split('.')[0], followers: num(fm[1]), followersShown: fm[1], lastPost: postDate(when)};
+        const whens = await p.locator('a[href*="story_fbid"], a[href*="/posts/"]').allInnerTexts().catch(() => []);
+        const dates = whens.map((w) => postDate(w)).filter(Boolean).sort();
+        return {status: 'Public page', name: name || desc.split('.')[0], followers: num(fm[1]), followersShown: fm[1], lastPost: dates.length ? dates[dates.length - 1] : null};
       }
       last = {status: /log in|login/i.test(body) ? 'Login wall' : 'Could not read'};
     } catch (e) { last = {status: 'Could not read'}; } finally { await p.close(); }
@@ -115,7 +121,7 @@ async function main() {
   const prevRows = fs.existsSync('data/handle_stats.json') ? JSON.parse(fs.readFileSync('data/handle_stats.json', 'utf8')).rows || [] : [];
   const prevDept = fs.existsSync('data/dept_pages.json') ? JSON.parse(fs.readFileSync('data/dept_pages.json', 'utf8')).rows || [] : [];
   const prevOf = (d) => prevRows.find((p) => p.Discom === d['Discom'] && p.Division === d['Division']) || {};
-  let xFails = 0, xReads = 0; const xBlocked = () => xReads === 0 && xFails >= 5;
+  let xFails = 0, xReads = 0, fbReads = 0; const xBlocked = () => xReads === 0 && xFails >= 5;
 
   const browser = await chromium.launch();
   const ctx = await browser.newContext({locale: 'en-US', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', viewport: {width: 1280, height: 900}});
@@ -141,6 +147,7 @@ async function main() {
     }
     if (/^https?:\/\//.test(fu)) {
       const f = await readFB(ctx, fu);
+      if (f.status !== 'Could not read') fbReads++;
       if (f.status === 'Could not read' && prevOf(d)['FB Status']) {
         const p = prevOf(d);
         Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null});
@@ -160,9 +167,11 @@ async function main() {
   await browser.close();
 
   // Safety: if most pages failed (e.g. X or Facebook blocked the runner), keep the previous files.
-  const okCount = rows.filter((r) => r['FB Status'] && r['FB Status'] !== 'Could not read').length;
+  const fbLinks = rows.filter((r) => r['FB Status'] != null).length;
+  const okCount = fbReads + xReads;
   console.log(`X pages read this run: ${xReads}${xReads === 0 ? ' (X blocked the runner; last saved X numbers kept)' : ''}`);
-  if (okCount < rows.length * 0.5) throw new Error(`Only ${okCount} of ${rows.length} divisions could be read; previous data kept.`);
+  if (fbReads < fbLinks * 0.5) throw new Error(`Only ${fbReads} of ${fbLinks} Facebook pages could be read; previous data kept.`);
+  console.log(`Facebook pages read this run: ${fbReads} of ${fbLinks}; total pages read: ${okCount}`);
 
   const checked = stamp();
   fs.mkdirSync('data', {recursive: true});

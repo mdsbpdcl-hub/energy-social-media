@@ -203,7 +203,7 @@ body{padding:16px;max-width:1280px;margin:0 auto;box-sizing:border-box}
 window.SM_SHEET = {id: '1bcmMuP-yzm1y7tSlR19b3SGx3Upxko0pu6J-L0IFY6I', tab: 'Divisions'};
 window.SM_SOURCE = 'Showing saved division data (as on 28 Nov 2026). Handle stats checked 28 Nov 2026.';
 (function () {
-  const u = `https://docs.google.com/spreadsheets/d/${SM_SHEET.id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SM_SHEET.tab)}&t=${Date.now()}`;
+  const u = `https://docs.google.com/spreadsheets/d/${SM_SHEET.id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(SM_SHEET.tab)}&t=${Date.now()}`;
   fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).then((txt) => {
     if (/^\s*</.test(txt)) throw new Error('not shared');
     const rows = d3.csvParse(txt).filter((r) => r['Division']).map((r) => { const o = {}; Object.keys(r).forEach((k) => { const v = String(r[k] ?? '').trim(); o[k.trim()] = v === '' ? null : v; }); o['Sections'] = o['Sections'] == null ? null : Number(o['Sections']); return o; });
@@ -351,7 +351,7 @@ dash.calc('activity', {
   fn: (stats) => {
     const day = 864e5, now = Date.now();
     const num = (v) => (v == null || v === '' ? 0 : Number(v));
-    const fbBad = ['Personal profile', 'Login wall', 'Not available', 'Could not read'];
+    const fbBad = ['Personal profile', 'Login wall', 'Not available'];
     return [{
       fbFollowers: stats.reduce((s, r) => s + num(r['FB Followers']), 0),
       xFollowers: stats.reduce((s, r) => s + num(r['X Followers']), 0),
@@ -366,6 +366,7 @@ dash.calc('recency', {
     const day = 864e5, now = Date.now();
     const b = {'Last 7 days': 0, '8–30 days': 0, 'Over 30 days': 0, 'Not a public page': 0};
     stats.forEach((r) => {
+      if (r['FB Status'] === 'Could not read' || !r['FB Status']) return;
       if (r['FB Status'] !== 'Public page') { b['Not a public page']++; return; }
       if (!r['FB Last Post']) return;
       const d = (now - new Date(r['FB Last Post'] + 'T00:00:00+05:30')) / day;
@@ -491,8 +492,11 @@ window.SM_statline = (r) => {
   const h = st.data.find((x) => x['Discom'] === r['Discom'] && x['Division'] === r['Division']);
   if (!h) return box;
   const chip = (txt, cls) => { const c = document.createElement('span'); c.className = 'sm-chip' + (cls ? ' ' + cls : ''); c.textContent = txt; box.append(c); };
-  if (h['X Status'] === 'Active') chip(`𝕏 ${fmtIN(h['X Followers'] ?? 0)} followers`);
-  else if (h['X Status'] && h['X Status'] !== 'Could not read') chip(`𝕏 ${h['X Status'].toLowerCase()}`, 'bad');
+  const xNow = has(r['X (Twitter) Page']) ? xHandle(r['X (Twitter) Page']).toLowerCase() : '';
+  const xSame = !h['X Handle'] || h['X Handle'].toLowerCase() === xNow;
+  if (!xSame) {}
+  else if (h['X Status'] === 'Active') chip(`𝕏 ${fmtIN(h['X Followers'] ?? 0)} followers`);
+  else if (h['X Status'] && h['X Status'] !== 'Could not read' && xSame) chip(`𝕏 ${h['X Status'].toLowerCase()}`, 'bad');
   if (h['FB Status'] === 'Public page') {
     chip(`f ${h['FB Followers'] != null ? fmtIN(h['FB Followers']) : '—'} followers`, 'fb');
     if (h['FB Last Post']) {
