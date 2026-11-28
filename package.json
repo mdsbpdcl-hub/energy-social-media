@@ -1,0 +1,6 @@
+{
+  "name": "energy-social-media",
+  "private": true,
+  "type": "module",
+  "scripts": { "update-stats": "node scripts/update-stats.mjs" }
+}
