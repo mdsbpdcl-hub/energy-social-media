@@ -167,7 +167,7 @@ async function main() {
     const v = d.Platform === 'X' ? await readX(ctx, d.URL) : await readFB(ctx, d.URL);
     const p = prevDept.find((q) => q.URL === d.URL);
     const good = (s) => s === 'Public page' || s === 'Active';
-    if (p && (v.status === 'Could not read' || (blocked(v.status) && good(p.Status) && recent(p.Seen || today)))) { dept.push({...p, Order: d.Order}); continue; }
+    if (p && (v.status === 'Could not read' || (blocked(v.status) && good(p.Status) && (p.Manual || recent(p.Seen || today))))) { dept.push({...p, Order: d.Order}); continue; }
     dept.push({...d, Name: v.name || d.Name, Status: v.status, Followers: v.followers ?? null, 'Followers Shown': v.followersShown ?? null, Following: v.following ?? null, 'Last Post': v.lastPost ?? null, Seen: good(v.status) ? today : null});
   }
   await browser.close();

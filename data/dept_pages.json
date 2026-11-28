@@ -3,14 +3,18 @@
   {
    "Order": 1,
    "Platform": "Facebook",
-   "Name": "Bihar Energy (BSPHCL)",
+   "Name": "Bihar State Power Holding Company Limited",
    "Handle": "/BiharEnergy",
    "URL": "https://www.facebook.com/BiharEnergy",
-   "Status": "Login wall",
-   "Followers": null,
-   "Followers Shown": null,
-   "Following": null,
-   "Last Post": null
+   "Status": "Public page",
+   "Followers": 71000,
+   "Followers Shown": "71K",
+   "Following": 13,
+   "Last Post": null,
+   "Posts Shown": "7.2K",
+   "Seen": "2026-11-28",
+   "Manual": true,
+   "Note": "Figures as seen by a logged-in viewer on 28 Nov 2026; Facebook hides them from logged-out visitors."
   },
   {
    "Order": 2,

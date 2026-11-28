@@ -527,7 +527,7 @@ dash.draw('dept', (el) => {
     tx.append(nm, hd); top.append(ic, tx);
     const num = document.createElement('div'); num.className = 'sm-dp-num';
     const lab = document.createElement('div'); lab.className = 'sm-dp-lab';
-    if (r['Followers'] != null) { num.textContent = r['Followers Shown'] || fmtIN(r['Followers']); lab.textContent = 'followers' + (r['Following'] != null ? ` · ${fmtIN(r['Following'])} following` : ''); }
+    if (r['Followers'] != null) { num.textContent = r['Followers Shown'] || fmtIN(r['Followers']); lab.textContent = 'followers' + (r['Following'] != null ? ` · ${fmtIN(r['Following'])} following` : '') + (r['Posts Shown'] ? ` · ${r['Posts Shown']} posts` : ''); }
     else { num.hidden = true; lab.hidden = true; }
     const foot = document.createElement('div'); foot.className = 'sm-dp-foot';
     const chip = (t, c) => { const e = document.createElement('span'); e.className = 'sm-chip' + (c ? ' ' + c : ''); e.textContent = t; foot.append(e); };
