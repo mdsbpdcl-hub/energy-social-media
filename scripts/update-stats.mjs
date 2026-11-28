@@ -10,10 +10,12 @@ const SHEET_CSV_URL = process.env.DIVISIONS_CSV_URL ||
   `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(SHEET_TAB)}`;
 
 const DEPT = [
-  {Order: 1, Platform: 'Facebook', Name: 'Bihar Energy (BSPHCL)', Handle: '/BiharEnergy', URL: 'https://www.facebook.com/BiharEnergy'},
+  {Order: 1, Platform: 'Facebook', Name: 'Bihar State Power Holding Company Limited', Handle: '/BiharEnergy', URL: 'https://www.facebook.com/BiharEnergy'},
   {Order: 2, Platform: 'Facebook', Name: 'Energy Department, Bihar', Handle: '/BiharEnergyDept', URL: 'https://www.facebook.com/BiharEnergyDept'},
   {Order: 3, Platform: 'X', Name: 'Energy Department Govt. of Bihar', Handle: '@EnergyBihar', URL: 'https://x.com/EnergyBihar'},
   {Order: 4, Platform: 'X', Name: 'Bihar State Power Holding Company Limited', Handle: '@BiharEnergy', URL: 'https://x.com/BiharEnergy'},
+  {Order: 5, Platform: 'X', Name: 'North Bihar Power Distribution Company Limited', Handle: '@SEVA_NBPDCL', URL: 'https://x.com/SEVA_NBPDCL'},
+  {Order: 6, Platform: 'X', Name: 'South Bihar Power Distribution Company Limited', Handle: '@SEVA_SBPDCL', URL: 'https://x.com/SEVA_SBPDCL'},
 ];
 
 // ---------- helpers ----------
