@@ -18,11 +18,12 @@
    "Name": "Energy Department, Bihar",
    "Handle": "/BiharEnergyDept",
    "URL": "https://www.facebook.com/BiharEnergyDept",
-   "Status": "Login wall",
-   "Followers": null,
-   "Followers Shown": null,
+   "Status": "Public page",
+   "Followers": 39792,
+   "Followers Shown": "39,792",
    "Following": null,
-   "Last Post": null
+   "Last Post": "2026-11-27",
+   "Seen": "2026-11-28"
   },
   {
    "Order": 3,
@@ -34,7 +35,8 @@
    "Followers": 36500,
    "Followers Shown": "36.5K",
    "Following": 15,
-   "Last Post": null
+   "Last Post": null,
+   "Seen": "2026-11-28"
   },
   {
    "Order": 4,
@@ -46,7 +48,8 @@
    "Followers": 54900,
    "Followers Shown": "54.9K",
    "Following": 100,
-   "Last Post": null
+   "Last Post": null,
+   "Seen": "2026-11-28"
   }
  ],
  "meta": [

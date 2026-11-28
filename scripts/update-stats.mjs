@@ -121,7 +121,11 @@ async function main() {
   const prevRows = fs.existsSync('data/handle_stats.json') ? JSON.parse(fs.readFileSync('data/handle_stats.json', 'utf8')).rows || [] : [];
   const prevDept = fs.existsSync('data/dept_pages.json') ? JSON.parse(fs.readFileSync('data/dept_pages.json', 'utf8')).rows || [] : [];
   const prevOf = (d) => prevRows.find((p) => p.Discom === d['Discom'] && p.Division === d['Division']) || {};
-  let xFails = 0, xReads = 0, fbReads = 0; const xBlocked = () => xReads === 0 && xFails >= 5;
+  let xFails = 0, xReads = 0, fbReads = 0;
+  const today = istNow().toISOString().slice(0, 10);
+  const KEEP_DAYS = 56; // Facebook sometimes shows GitHub's servers a login wall for a public page
+  const recent = (iso) => !!iso && (Date.parse(today) - Date.parse(iso)) / 864e5 <= KEEP_DAYS;
+  const blocked = (s) => s === 'Could not read' || s === 'Login wall' || s === 'Not available'; const xBlocked = () => xReads === 0 && xFails >= 5;
 
   const browser = await chromium.launch();
   const ctx = await browser.newContext({locale: 'en-US', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', viewport: {width: 1280, height: 900}});
@@ -131,7 +135,7 @@ async function main() {
     const xu = (d['X (Twitter) Page'] || '').split('?')[0];
     const fu = d['Facebook Page'] || '';
     if (!/^https?:\/\//.test(xu) && !/^https?:\/\//.test(fu)) continue;
-    const r = {Discom: d['Discom'], Division: d['Division'], 'X Handle': null, 'X Status': null, 'X Followers': null, 'X Following': null, 'X Joined': null, 'FB Name': null, 'FB Status': null, 'FB Followers': null, 'FB Last Post': null};
+    const r = {Discom: d['Discom'], Division: d['Division'], 'X Handle': null, 'X Status': null, 'X Followers': null, 'X Following': null, 'X Joined': null, 'FB Name': null, 'FB Status': null, 'FB Followers': null, 'FB Last Post': null, 'FB Seen': null};
     if (/^https?:\/\//.test(xu)) {
       r['X Handle'] = '@' + xu.replace(/\/+$/, '').split('/').pop();
       const x = xBlocked() ? {status: 'Could not read'} : await readX(ctx, xu);
@@ -148,10 +152,11 @@ async function main() {
     if (/^https?:\/\//.test(fu)) {
       const f = await readFB(ctx, fu);
       if (f.status !== 'Could not read') fbReads++;
-      if (f.status === 'Could not read' && prevOf(d)['FB Status']) {
-        const p = prevOf(d);
-        Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null});
-      } else Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': f.lastPost ?? null});
+      const p = prevOf(d);
+      const keepPublic = blocked(f.status) && p['FB Status'] === 'Public page' && recent(p['FB Seen'] || today);
+      if (keepPublic || (f.status === 'Could not read' && p['FB Status'])) {
+        Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null, 'FB Seen': p['FB Seen'] ?? null});
+      } else Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': f.lastPost ?? null, 'FB Seen': f.status === 'Public page' ? today : null});
     }
     console.log(r.Division, '|', r['X Status'], r['X Followers'], '|', r['FB Status'], r['FB Followers'], r['FB Last Post']);
     rows.push(r);
@@ -161,8 +166,9 @@ async function main() {
   for (const d of DEPT) {
     const v = d.Platform === 'X' ? await readX(ctx, d.URL) : await readFB(ctx, d.URL);
     const p = prevDept.find((q) => q.URL === d.URL);
-    if (v.status === 'Could not read' && p) { dept.push({...p, Order: d.Order}); continue; }
-    dept.push({...d, Name: v.name || d.Name, Status: v.status, Followers: v.followers ?? null, 'Followers Shown': v.followersShown ?? null, Following: v.following ?? null, 'Last Post': v.lastPost ?? null});
+    const good = (s) => s === 'Public page' || s === 'Active';
+    if (p && (v.status === 'Could not read' || (blocked(v.status) && good(p.Status) && recent(p.Seen || today)))) { dept.push({...p, Order: d.Order}); continue; }
+    dept.push({...d, Name: v.name || d.Name, Status: v.status, Followers: v.followers ?? null, 'Followers Shown': v.followersShown ?? null, Following: v.following ?? null, 'Last Post': v.lastPost ?? null, Seen: good(v.status) ? today : null});
   }
   await browser.close();
 
