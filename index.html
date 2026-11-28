@@ -356,7 +356,7 @@ dash.calc('activity', {
       fbFollowers: stats.reduce((s, r) => s + num(r['FB Followers']), 0),
       xFollowers: stats.reduce((s, r) => s + num(r['X Followers']), 0),
       fbPosted7: stats.filter((r) => r['FB Last Post'] && (now - new Date(r['FB Last Post'] + 'T00:00:00+05:30')) / day <= 7).length,
-      needFix: stats.filter((r) => fbBad.includes(r['FB Status']) || (r['X Status'] && r['X Status'] !== 'Active')).length
+      needFix: stats.filter((r) => fbBad.includes(r['FB Status']) || (r['X Status'] && !['Active', 'Could not read'].includes(r['X Status']))).length
     }];
   }
 });
@@ -492,7 +492,7 @@ window.SM_statline = (r) => {
   if (!h) return box;
   const chip = (txt, cls) => { const c = document.createElement('span'); c.className = 'sm-chip' + (cls ? ' ' + cls : ''); c.textContent = txt; box.append(c); };
   if (h['X Status'] === 'Active') chip(`𝕏 ${fmtIN(h['X Followers'] ?? 0)} followers`);
-  else if (h['X Status']) chip(`𝕏 ${h['X Status'].toLowerCase()}`, 'bad');
+  else if (h['X Status'] && h['X Status'] !== 'Could not read') chip(`𝕏 ${h['X Status'].toLowerCase()}`, 'bad');
   if (h['FB Status'] === 'Public page') {
     chip(`f ${h['FB Followers'] != null ? fmtIN(h['FB Followers']) : '—'} followers`, 'fb');
     if (h['FB Last Post']) {

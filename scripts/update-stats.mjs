@@ -111,6 +111,12 @@ async function main() {
   const divisions = parseCSV(text).filter((r) => r['Division']);
   console.log(`Divisions: ${divisions.length}`);
 
+  // Previous values, kept when a page can't be read this time (X often blocks visits from GitHub's servers).
+  const prevRows = fs.existsSync('data/handle_stats.json') ? JSON.parse(fs.readFileSync('data/handle_stats.json', 'utf8')).rows || [] : [];
+  const prevDept = fs.existsSync('data/dept_pages.json') ? JSON.parse(fs.readFileSync('data/dept_pages.json', 'utf8')).rows || [] : [];
+  const prevOf = (d) => prevRows.find((p) => p.Discom === d['Discom'] && p.Division === d['Division']) || {};
+  let xFails = 0, xReads = 0; const xBlocked = () => xReads === 0 && xFails >= 5;
+
   const browser = await chromium.launch();
   const ctx = await browser.newContext({locale: 'en-US', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', viewport: {width: 1280, height: 900}});
 
@@ -122,12 +128,23 @@ async function main() {
     const r = {Discom: d['Discom'], Division: d['Division'], 'X Handle': null, 'X Status': null, 'X Followers': null, 'X Following': null, 'X Joined': null, 'FB Name': null, 'FB Status': null, 'FB Followers': null, 'FB Last Post': null};
     if (/^https?:\/\//.test(xu)) {
       r['X Handle'] = '@' + xu.replace(/\/+$/, '').split('/').pop();
-      const x = await readX(ctx, xu);
-      Object.assign(r, {'X Status': x.status, 'X Followers': x.followers ?? null, 'X Following': x.following ?? null, 'X Joined': x.joined ?? null});
+      const x = xBlocked() ? {status: 'Could not read'} : await readX(ctx, xu);
+      if (x.status === 'Could not read') {
+        xFails++;
+        const p = prevOf(d);
+        if (p['X Handle'] && p['X Handle'].toLowerCase() === r['X Handle'].toLowerCase() && p['X Status'])
+          Object.assign(r, {'X Status': p['X Status'], 'X Followers': p['X Followers'] ?? null, 'X Following': p['X Following'] ?? null, 'X Joined': p['X Joined'] ?? null});
+      } else {
+        xReads++;
+        Object.assign(r, {'X Status': x.status, 'X Followers': x.followers ?? null, 'X Following': x.following ?? null, 'X Joined': x.joined ?? null});
+      }
     }
     if (/^https?:\/\//.test(fu)) {
       const f = await readFB(ctx, fu);
-      Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': f.lastPost ?? null});
+      if (f.status === 'Could not read' && prevOf(d)['FB Status']) {
+        const p = prevOf(d);
+        Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null});
+      } else Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': f.lastPost ?? null});
     }
     console.log(r.Division, '|', r['X Status'], r['X Followers'], '|', r['FB Status'], r['FB Followers'], r['FB Last Post']);
     rows.push(r);
@@ -136,12 +153,15 @@ async function main() {
   const dept = [];
   for (const d of DEPT) {
     const v = d.Platform === 'X' ? await readX(ctx, d.URL) : await readFB(ctx, d.URL);
+    const p = prevDept.find((q) => q.URL === d.URL);
+    if (v.status === 'Could not read' && p) { dept.push({...p, Order: d.Order}); continue; }
     dept.push({...d, Name: v.name || d.Name, Status: v.status, Followers: v.followers ?? null, 'Followers Shown': v.followersShown ?? null, Following: v.following ?? null, 'Last Post': v.lastPost ?? null});
   }
   await browser.close();
 
   // Safety: if most pages failed (e.g. X or Facebook blocked the runner), keep the previous files.
-  const okCount = rows.filter((r) => r['X Status'] === 'Active' || r['FB Status'] === 'Public page' || r['FB Status'] === 'Personal profile').length;
+  const okCount = rows.filter((r) => r['FB Status'] && r['FB Status'] !== 'Could not read').length;
+  console.log(`X pages read this run: ${xReads}${xReads === 0 ? ' (X blocked the runner; last saved X numbers kept)' : ''}`);
   if (okCount < rows.length * 0.5) throw new Error(`Only ${okCount} of ${rows.length} divisions could be read; previous data kept.`);
 
   const checked = stamp();
