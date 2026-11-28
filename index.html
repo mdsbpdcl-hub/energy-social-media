@@ -209,7 +209,7 @@ window.SM_SOURCE = 'Showing saved copy of the Divisions tab (as on 28 Nov 2026).
     const rows = d3.csvParse(txt).filter((r) => r['Division']).map((r) => { const o = {}; Object.keys(r).forEach((k) => { const v = String(r[k] ?? '').trim(); o[k.trim()] = v === '' ? null : v; }); o['Sections'] = o['Sections'] == null ? null : Number(o['Sections']); return o; });
     if (!rows.length || !('X (Twitter) Page' in rows[0])) throw new Error('unexpected columns');
     window.SM_DATA.divisions = rows;
-    window.SM_SOURCE = 'Divisions loaded live from the Google Sheet at ' + new Date().toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'}) + '. Handle stats checked 28 Nov 2026.';
+    window.SM_SOURCE = 'Divisions loaded live at ' + new Date().toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'}) + '. Handle stats checked 28 Nov 2026.';
     window.SM_LIVE_READY && window.SM_LIVE_READY();
   }).catch(() => {});
   /* On GitHub Pages / a web server: newer stats files kept next to this page (data/*.json) replace the saved copy */
