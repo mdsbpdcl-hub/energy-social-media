@@ -199,9 +199,9 @@ body{padding:16px;max-width:1280px;margin:0 auto;box-sizing:border-box}
 
 </script>
 <script>
-/* Live refresh of the Divisions tab: works when the sheet is shared "Anyone with the link – Viewer" */
+/* Live refresh of the division list */
 window.SM_SHEET = {id: '1bcmMuP-yzm1y7tSlR19b3SGx3Upxko0pu6J-L0IFY6I', tab: 'Divisions'};
-window.SM_SOURCE = 'Showing saved copy of the Divisions tab (as on 28 Nov 2026). Handle stats checked 28 Nov 2026.';
+window.SM_SOURCE = 'Showing saved division data (as on 28 Nov 2026). Handle stats checked 28 Nov 2026.';
 (function () {
   const u = `https://docs.google.com/spreadsheets/d/${SM_SHEET.id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SM_SHEET.tab)}&t=${Date.now()}`;
   fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).then((txt) => {
@@ -313,12 +313,12 @@ window.SM_SOURCE = 'Showing saved copy of the Divisions tab (as on 28 Nov 2026).
 
 <script>
 dash.loader('divisions', {
-  description: 'Reads the Divisions tab; the first row gives the column names, blank rows are skipped and Sections is read as a number.',
+  description: 'Reads the division list; the first row gives the column names, blank rows are skipped and Sections is read as a number.',
   fn: ({answer}) => {
-    if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : (answer.error.message || 'Sheet read failed'));
+    if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : (answer.error.message || 'Read failed'));
     if (Array.isArray(answer) && answer.length && !Array.isArray(answer[0])) return answer;
     const v = (answer && answer.values) || [];
-    if (v.length < 2) throw new Error('The Divisions tab returned no rows.');
+    if (v.length < 2) throw new Error('The division list returned no rows.');
     const cols = v[0].map((c) => String(c).trim());
     const rows = v.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => {
       const o = {};
@@ -556,7 +556,7 @@ dash.draw('map', {
     const W = Math.max(280, el.clientWidth || 600), H = Math.round(W * 0.62);
     svg.attr('viewBox', `0 0 ${W} ${H}`);
     svg.selectAll('text.sm-err').remove();
-    if (!all || !geo) { svg.select('.sm-shapes').selectAll('*').remove(); svg.select('.sm-labels').selectAll('*').remove(); if (d.status === 'error') svg.append('text').attr('class', 'sm-err').attr('x', 8).attr('y', 24).style('fill', 'var(--color-fg-muted)').style('font-size', '13px').text("Couldn't load the Divisions tab."); return; }
+    if (!all || !geo) { svg.select('.sm-shapes').selectAll('*').remove(); svg.select('.sm-labels').selectAll('*').remove(); if (d.status === 'error') svg.append('text').attr('class', 'sm-err').attr('x', 8).attr('y', 24).style('fill', 'var(--color-fg-muted)').style('font-size', '13px').text("Couldn't load the division data."); return; }
     const proj = d3.geoIdentity().reflectY(true).fitExtent([[4, 4], [W - 4, H - 4]], geo);
     const path = d3.geoPath(proj);
     const by = d3.group(all, (r) => r['District(s)']);
@@ -705,7 +705,7 @@ dash.draw('cards', (el) => {
   const d = dash.data('divisions');
   const all = rowsAll();
   el.replaceChildren();
-  if (!all) { const p = document.createElement('div'); p.className = 'sm-empty'; p.textContent = d.status === 'error' ? "Couldn't load the Divisions tab of the sheet." : '—'; el.append(p); return; }
+  if (!all) { const p = document.createElement('div'); p.className = 'sm-empty'; p.textContent = d.status === 'error' ? "Couldn't load the division data." : '—'; el.append(p); return; }
   const list = all.filter((r) => matches(r)).sort((a, b) => d3.ascending(a['Discom'], b['Discom']) || d3.ascending(a['Circle'], b['Circle']) || d3.ascending(a['Division'], b['Division']));
   if (!list.length) { const p = document.createElement('div'); p.className = 'sm-empty'; p.textContent = 'No division matches this selection.'; el.append(p); return; }
   const mkLink = (url, kind, label) => {

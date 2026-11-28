@@ -5,8 +5,8 @@ import {chromium} from 'playwright';
 
 const SHEET_ID = process.env.SHEET_ID || '1bcmMuP-yzm1y7tSlR19b3SGx3Upxko0pu6J-L0IFY6I';
 const SHEET_TAB = process.env.SHEET_TAB || 'Divisions';
-// Optional: a "Publish to web" CSV link of the Divisions tab, if the sheet itself is not shared publicly.
-const SHEET_CSV_URL = process.env.SHEET_CSV_URL ||
+// Optional: a CSV link of the division list (repository secret DIVISIONS_CSV_URL).
+const SHEET_CSV_URL = process.env.DIVISIONS_CSV_URL ||
   `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_TAB)}`;
 
 const DEPT = [
@@ -107,7 +107,7 @@ async function readFB(ctx, url) {
 async function main() {
   const res = await fetch(SHEET_CSV_URL + (SHEET_CSV_URL.includes('?') ? '&' : '?') + 't=' + Date.now());
   const text = await res.text();
-  if (!res.ok || /^\s*</.test(text)) throw new Error('Could not read the Divisions tab. Share the sheet as "Anyone with the link – Viewer" or set SHEET_CSV_URL.');
+  if (!res.ok || /^\s*</.test(text)) throw new Error('Could not read the division list. Check its sharing, or set the DIVISIONS_CSV_URL secret.');
   const divisions = parseCSV(text).filter((r) => r['Division']);
   console.log(`Divisions: ${divisions.length}`);
 

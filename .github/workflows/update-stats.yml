@@ -23,7 +23,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Read public pages and update data files
         env:
-          SHEET_CSV_URL: ${{ secrets.SHEET_CSV_URL }}
+          DIVISIONS_CSV_URL: ${{ secrets.DIVISIONS_CSV_URL }}
         run: node scripts/update-stats.mjs
       - name: Save changes
         run: |
