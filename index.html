@@ -151,6 +151,17 @@ body{padding:16px;max-width:1280px;margin:0 auto;box-sizing:border-box}
 .sm-dp-lab{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
 .sm-dp-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px;font-size:11.5px}
 .sm-foot{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);text-align:center;padding-top:var(--cds-gap-sm)}
+.sm-fixg{margin-top:12px;padding-top:10px;border-top:1px dashed var(--color-border-line)}
+.sm-fixg:first-of-type{border-top:0;padding-top:0}
+.sm-fixh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sm-fixh b{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium)}
+.sm-fixh em{font-style:normal;font-size:var(--cds-font-size-caption);font-weight:600;padding:1px 8px;border-radius:999px;background:#FFF4DF;color:#A86A00}
+.sm-fixg.bad .sm-fixh em{background:#FFE8E6;color:#C93C3C}
+.sm-fixwhy{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin:2px 0 8px}
+.sm-fixchips{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+.sm-fixchips button{border:1px solid var(--color-border-line);background:#fff;color:var(--color-fg);font:inherit;padding:4px 10px;border-radius:999px;cursor:pointer}
+.sm-fixchips button:hover{border-color:#A86A00}
+.sm-fixchips button i{font-style:normal;color:var(--color-fg-muted);margin-left:4px;font-size:11px}
 @media print{.sm-seg,.sm-row,.sm-reset{display:none}.sm-cards{grid-template-columns:repeat(3,1fr)}.sm-dc{break-inside:avoid;animation:none}}
 </style>
 <script>// https://d3js.org v7.9.2 Copyright 2010-2026 Mike Bostock
@@ -264,6 +275,11 @@ window.SM_SOURCE = 'Showing saved division data (as on 28 Nov 2026). Handle stat
     <div class="sm-card sm-rec" id="sm-recency">
       <h3 class="sm-h" style="font-size:var(--cds-font-size-body)">Facebook Last Post</h3>
       <div data-draw="recency"></div>
+    </div>
+    <div class="sm-card sm-rec" id="sm-fbfix">
+      <h3 class="sm-h" style="font-size:var(--cds-font-size-body)">Facebook Fixes Needed</h3>
+      <p class="sm-hint">Divisions whose Facebook link needs action. Tap a division to open its card.</p>
+      <div data-draw="fbfix" data-source="handle_stats"></div>
     </div>
   </section>
 
@@ -542,6 +558,44 @@ dash.draw('dept', (el) => {
 });
 
 dash.draw('foot', (el) => { el.textContent = window.SM_SOURCE || ''; });
+
+/* ---- Facebook fixes needed ---- */
+dash.draw('fbfix', (el) => {
+  const s = dash.data('handle_stats');
+  el.replaceChildren();
+  if (s.status !== 'ok') { el.textContent = '—'; return; }
+  const groups = [
+    ['Personal profile', 'Convert personal profile to a public Page', 'These links open a personal profile. Facebook shows no followers or posts for profiles, so they cannot be tracked.', ''],
+    ['Login wall', 'Make the Page visible to everyone', 'Facebook hides these Pages from visitors who are not logged in.', ''],
+    ['Not available', 'Fix the Facebook link', 'The page has been removed, or the link in the division list is wrong.', 'bad']
+  ];
+  let any = false;
+  groups.forEach(([st, head, why, cls]) => {
+    const list = s.data.filter((r) => r['FB Status'] === st).sort((a, b) => d3.ascending(a['Discom'], b['Discom']) || d3.ascending(a['Division'], b['Division']));
+    if (!list.length) return;
+    any = true;
+    const g = document.createElement('div'); g.className = 'sm-fixg' + (cls ? ' ' + cls : '');
+    const h = document.createElement('div'); h.className = 'sm-fixh';
+    const b = document.createElement('b'); b.textContent = head;
+    const n = document.createElement('em'); n.textContent = list.length;
+    h.append(b, n);
+    const p = document.createElement('p'); p.className = 'sm-fixwhy'; p.textContent = why;
+    const chips = document.createElement('div'); chips.className = 'sm-fixchips';
+    list.forEach((r) => {
+      const c = document.createElement('button'); c.type = 'button';
+      c.append(document.createTextNode(title(r['Division'])));
+      const i = document.createElement('i'); i.textContent = r['Discom'] === 'NBPDCL' ? 'NB' : 'SB'; c.append(i);
+      c.addEventListener('click', () => {
+        Object.assign(S, {discom: '', circle: '', district: '', q: '', focus: r['Division'], focusDiscom: r['Discom']});
+        redrawAll();
+        document.querySelectorAll('#sm-list').forEach((x) => x.scrollIntoView({behavior: 'smooth', block: 'start'}));
+      });
+      chips.append(c);
+    });
+    g.append(h, p, chips); el.append(g);
+  });
+  if (!any) { const p = document.createElement('p'); p.className = 'sm-hint'; p.textContent = 'Every division’s Facebook link is a public Page.'; el.append(p); }
+});
 
 /* ---- Bihar district map ---- */
 dash.draw('map', {
