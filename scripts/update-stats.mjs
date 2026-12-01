@@ -89,8 +89,26 @@ export function cleanPostText(raw) {
     if (skip.test(l) || /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), /.test(l)) continue;
     out.push(l.replace(/…\s*$/, ''));
   }
-  const text = out.join(' ').replace(/\s+/g, ' ').trim();
-  return text.length > 280 ? text.slice(0, 277).replace(/\s+\S*$/, '') + '…' : text;
+  return tidyPost(out.join(' '));
+}
+const MONTH_RE = '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
+export function tidyPost(s) {
+  let t = String(s || '').replace(/\s+/g, ' ').trim();
+  const vb = t.match(/^(.*?)\s*Accounts with a verified badge/i);
+  if (vb) {
+    const who = vb[1].replace(/^[.·•\s]+/, '').trim().slice(0, 60);
+    let rest = /Accounts with a verified badge.*?Meta technologies/i.test(t)
+      ? t.replace(/^.*?Accounts with a verified badge.*?Meta technologies\.?\s*/i, '')
+      : /Accounts with a verified badge.*?notable people\b/i.test(t) ? t.replace(/^.*?notable people\b(?:\s+across Meta(?: technologies)?)?\.?\s*/i, '') : '';
+    t = (who ? 'Shared from ' + who + (rest ? ': ' : '') : '') + rest;
+  }
+  t = t.replace(/\b\d{1,2}:\d{2}\s*\/\s*\d{1,2}:\d{2}\b/g, ' ');
+  t = t.replace(/…?\s*See (more|less)\b/gi, ' ').replace(/\s\+\d+\b/g, ' ');
+  const lead = new RegExp('^(?:[.·•\\s]+|\\d+\\s*(?:mins?|minutes?|hrs?|hours?|days?|weeks?)\\s+ago\\b|' + MONTH_RE + ' \\d{1,2}(?:, \\d{4})?(?: at \\d{1,2}:\\d{2}\\s?[AP]M)?|Shared with Public)\\s*', 'i');
+  for (let i = 0; i < 6; i++) { const u = t.replace(lead, ''); if (u === t) break; t = u; }
+  t = t.replace(/\s+/g, ' ').trim();
+  if (t.replace(/[^\p{L}\p{N}]/gu, '').length < 4) return '';
+  return t.length > 280 ? t.slice(0, 277).replace(/\s+\S*$/, '') + '…' : t;
 }
 function cleanLink(href) {
   try {
