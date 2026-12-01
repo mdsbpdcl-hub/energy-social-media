@@ -66,6 +66,15 @@ export function postDate(txt, now = istNow()) {
 }
 const stamp = () => { const n = istNow(); return `${n.getUTCDate()} ${MONTHS[n.getUTCMonth()].slice(0, 3)} ${n.getUTCFullYear()}, ${String(n.getUTCHours()).padStart(2, '0')}:${String(n.getUTCMinutes()).padStart(2, '0')} IST`; };
 
+// Facebook page address the Page Plugin can use (share links resolve to /people/<name>/<id>/)
+export function fbCanonical(u) {
+  if (!u) return null;
+  let m = u.match(/profile\.php\?id=(\d+)/); if (m) return 'https://www.facebook.com/' + m[1];
+  m = u.match(/\/people\/[^/]+\/(\d+)/); if (m) return 'https://www.facebook.com/' + m[1];
+  if (/\/share\//.test(u) || /pfbid/.test(u)) return null;
+  return u.split('?')[0].replace('://m.', '://www.').replace(/\/+$/, '');
+}
+
 // ---------- page readers ----------
 async function readX(ctx, url) {
   const p = await ctx.newPage();
@@ -103,7 +112,7 @@ async function readFB(ctx, url) {
         const name = (await p.locator('h1').first().innerText().catch(() => '')).replace(/\s*Verified account\s*$/i, '').trim();
         const whens = await p.locator('a[href*="story_fbid"], a[href*="/posts/"], a[href*="/reel/"], a[href*="/videos/"]').allInnerTexts().catch(() => []);
         const dates = whens.map((w) => postDate(w)).filter(Boolean).sort();
-        return {status: 'Public page', name: name || desc.split('.')[0], followers: num(fm[1]), followersShown: fm[1], lastPost: dates.length ? dates[dates.length - 1] : null};
+        return {status: 'Public page', name: name || desc.split('.')[0], followers: num(fm[1]), followersShown: fm[1], lastPost: dates.length ? dates[dates.length - 1] : null, page: fbCanonical(p.url())};
       }
       last = {status: /log in|login/i.test(body) ? 'Login wall' : 'Could not read'};
     } catch (e) { last = {status: 'Could not read'}; } finally { await p.close(); }
@@ -137,7 +146,7 @@ async function main() {
     const xu = (d['X (Twitter) Page'] || '').split('?')[0];
     const fu = d['Facebook Page'] || '';
     if (!/^https?:\/\//.test(xu) && !/^https?:\/\//.test(fu)) continue;
-    const r = {Discom: d['Discom'], Division: d['Division'], 'X Handle': null, 'X Status': null, 'X Followers': null, 'X Following': null, 'X Joined': null, 'FB Name': null, 'FB Status': null, 'FB Followers': null, 'FB Last Post': null, 'FB Seen': null};
+    const r = {Discom: d['Discom'], Division: d['Division'], 'X Handle': null, 'X Status': null, 'X Followers': null, 'X Following': null, 'X Joined': null, 'FB Name': null, 'FB Status': null, 'FB Followers': null, 'FB Last Post': null, 'FB Seen': null, 'FB Page': null};
     if (/^https?:\/\//.test(xu)) {
       r['X Handle'] = '@' + xu.replace(/\/+$/, '').split('/').pop();
       const x = xBlocked() ? {status: 'Could not read'} : await readX(ctx, xu);
@@ -157,11 +166,12 @@ async function main() {
       const p = prevOf(d);
       const keepPublic = blocked(f.status) && p['FB Status'] === 'Public page' && recent(p['FB Seen'] || today);
       if (keepPublic || (f.status === 'Could not read' && p['FB Status'])) {
-        Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null, 'FB Seen': p['FB Seen'] ?? null});
+        Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null, 'FB Seen': p['FB Seen'] ?? null, 'FB Page': p['FB Page'] ?? fbCanonical(fu)});
       } else {
         let lastPost = f.lastPost ?? null;
         if (f.status === 'Public page' && p['FB Last Post'] && (!lastPost || p['FB Last Post'] > lastPost)) lastPost = p['FB Last Post'];
-        Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': lastPost, 'FB Seen': f.status === 'Public page' ? today : null});
+        const page = f.page || (f.status === 'Public page' || f.status === 'Login wall' ? (fbCanonical(fu) || p['FB Page'] || null) : null);
+        Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': lastPost, 'FB Seen': f.status === 'Public page' ? today : null, 'FB Page': page});
       }
     }
     console.log(r.Division, '|', r['X Status'], r['X Followers'], '|', r['FB Status'], r['FB Followers'], r['FB Last Post']);

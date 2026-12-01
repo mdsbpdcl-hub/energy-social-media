@@ -162,6 +162,19 @@ body{padding:16px;max-width:1280px;margin:0 auto;box-sizing:border-box}
 .sm-fixchips button{border:1px solid var(--color-border-line);background:#fff;color:var(--color-fg);font:inherit;padding:4px 10px;border-radius:999px;cursor:pointer}
 .sm-fixchips button:hover{border-color:#A86A00}
 .sm-fixchips button i{font-style:normal;color:var(--color-fg-muted);margin-left:4px;font-size:11px}
+.sm-postbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid #C6DBFF;background:#fff;color:#1464D8;font:inherit;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer}
+.sm-postbtn:hover{background:#E9F2FF}
+.sm-modal{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:12px}
+.sm-modal[hidden]{display:none}
+.sm-mbox{background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(15,23,42,.3);width:min(540px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+.sm-mhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--color-border-line,#E3E8F2)}
+.sm-mhead b{display:block;font-size:15px}
+.sm-mhead span{font-size:12px;color:#64748B}
+.sm-mclose{border:0;background:#F1F4F9;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;flex:none}
+.sm-mbody{overflow:auto;padding:10px;display:flex;justify-content:center;background:#F4F7FC;min-height:240px}
+.sm-mbody iframe{border:0;background:#fff;border-radius:8px}
+.sm-mfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid #E3E8F2;font-size:12px;color:#64748B}
+.sm-mfoot a{color:#1464D8;font-weight:600;text-decoration:none}
 @media print{.sm-seg,.sm-row,.sm-reset{display:none}.sm-cards{grid-template-columns:repeat(3,1fr)}.sm-dc{break-inside:avoid;animation:none}}
 </style>
 <script>// https://d3js.org v7.9.2 Copyright 2010-2026 Mike Bostock
@@ -324,6 +337,13 @@ window.SM_SOURCE = 'Showing saved division data (as on 28 Nov 2026). Handle stat
     </div>
     <div class="sm-cards" data-draw="cards" data-source="divisions" data-fetchpriority="high"></div>
   </section>
+  <div class="sm-modal" id="sm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="sm-mtitle">
+    <div class="sm-mbox">
+      <div class="sm-mhead"><div><b id="sm-mtitle">Latest posts</b><span id="sm-msub"></span></div><button type="button" class="sm-mclose" id="sm-mclose" aria-label="Close">×</button></div>
+      <div class="sm-mbody" id="sm-mbody"></div>
+      <div class="sm-mfoot"><span>Loaded live from Facebook</span><a id="sm-mopen" href="#" target="_blank" rel="noopener noreferrer">Open on Facebook ↗</a></div>
+    </div>
+  </div>
   <p class="sm-foot" data-draw="foot">—</p>
 </div>
 
@@ -522,6 +542,9 @@ window.SM_statline = (r) => {
   } else if (h['FB Status']) {
     chip('f ' + (h['FB Status'] === 'Personal profile' ? 'personal profile, not a Page' : h['FB Status'].toLowerCase()), h['FB Status'] === 'Personal profile' || h['FB Status'] === 'Login wall' ? 'mid' : 'bad');
   }
+  if (h['FB Page'] && (h['FB Status'] === 'Public page' || h['FB Status'] === 'Login wall')) {
+    box.append(window.SM_postbtn(title(r['Division']) + ' – Facebook', h['FB Name'] || '', h['FB Page'], r['Facebook Page']));
+  }
   return box;
 };
 /* ---- department main pages ---- */
@@ -553,6 +576,11 @@ dash.draw('dept', (el) => {
       chip('Last post ' + d3.timeFormat('%d %b')(new Date(r['Last Post'] + 'T00:00:00')), d <= 7 ? 'good' : d <= 30 ? 'mid' : 'bad');
     }
     chip('Open ↗', fb ? 'fb' : '');
+    if (fb && ok) {
+      const pb = window.SM_postbtn(r['Name'], 'Facebook' + r['Handle'], r['URL'], r['URL']);
+      pb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+      foot.append(pb);
+    }
     a.append(top, num, lab, foot); el.append(a);
   });
 });
@@ -596,6 +624,35 @@ dash.draw('fbfix', (el) => {
   });
   if (!any) { const p = document.createElement('p'); p.className = 'sm-hint'; p.textContent = 'Every division’s Facebook link is a public Page.'; el.append(p); }
 });
+
+/* ---- latest posts pop-up (Facebook Page Plugin) ---- */
+window.SM_posts = (name, sub, pageUrl, openUrl) => {
+  const m = document.getElementById('sm-modal'); if (!m) return;
+  document.getElementById('sm-mtitle').textContent = name;
+  document.getElementById('sm-msub').textContent = sub || '';
+  const open = document.getElementById('sm-mopen'); open.href = /^https?:\/\//.test(openUrl || '') ? openUrl : (pageUrl || '#');
+  const body = document.getElementById('sm-mbody'); body.replaceChildren();
+  const w = Math.max(280, Math.min(500, body.clientWidth || window.innerWidth - 60));
+  const h = Math.min(640, Math.round(window.innerHeight * 0.68));
+  const f = document.createElement('iframe');
+  f.title = 'Latest Facebook posts of ' + name; f.width = w; f.height = h; f.loading = 'lazy';
+  f.setAttribute('allow', 'encrypted-media; clipboard-write; web-share');
+  f.src = 'https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(pageUrl) + `&tabs=timeline&width=${w}&height=${h}&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false&locale=en_GB`;
+  body.append(f);
+  m.hidden = false; document.body.style.overflow = 'hidden';
+  document.getElementById('sm-mclose').focus();
+};
+(() => {
+  const close = () => { const m = document.getElementById('sm-modal'); if (m && !m.hidden) { m.hidden = true; document.getElementById('sm-mbody').replaceChildren(); document.body.style.overflow = ''; } };
+  document.addEventListener('click', (e) => { if (e.target.id === 'sm-mclose' || e.target.id === 'sm-modal') close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+})();
+window.SM_postbtn = (name, sub, pageUrl, openUrl) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'sm-postbtn';
+  b.textContent = 'Latest posts ▸';
+  b.addEventListener('click', () => window.SM_posts(name, sub, pageUrl, openUrl));
+  return b;
+};
 
 /* ---- Bihar district map ---- */
 dash.draw('map', {
