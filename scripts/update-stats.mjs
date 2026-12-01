@@ -50,6 +50,8 @@ export function postDate(txt, now = istNow()) {
     return new Date(now.getTime() - ms).toISOString().slice(0, 10);
   }
   if (/^yesterday/i.test(s)) return new Date(now.getTime() - 864e5).toISOString().slice(0, 10);
+  const full = s.match(/([A-Z][a-z]+) (\d{1,2}), (\d{4})/);
+  if (full && MONTHS.includes(full[1])) return new Date(Date.UTC(Number(full[3]), MONTHS.indexOf(full[1]), Number(full[2]))).toISOString().slice(0, 10);
   m = s.match(/^([A-Z][a-z]+) (\d{1,2})(?:,? (\d{4}))?/);
   if (m && MONTHS.includes(m[1])) {
     const mi = MONTHS.indexOf(m[1]);
@@ -73,6 +75,49 @@ export function fbCanonical(u) {
   m = u.match(/\/people\/[^/]+\/(\d+)/); if (m) return 'https://www.facebook.com/' + m[1];
   if (/\/share\//.test(u) || /pfbid/.test(u)) return null;
   return u.split('?')[0].replace('://m.', '://www.').replace(/\/+$/, '');
+}
+
+// Reads the visible post blocks and returns the newest one: date, short text, link, picture.
+export function cleanPostText(raw) {
+  const skip = /^(All reactions:?|Like|Comment|Share|See more|See less|Shared with Public|AI content|Follow|·|\d+|\d+[mhdw]|Most relevant|View more comments|Write a comment.*|Author|Top fan)$/i;
+  const lines = String(raw || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  let start = lines.findIndex((l) => /Shared with Public|·\s*Shared with/i.test(l));
+  start = start >= 0 ? start + 1 : Math.min(2, lines.length);
+  const out = [];
+  for (const l of lines.slice(start)) {
+    if (/^All reactions:?$/i.test(l) || /^Like$/i.test(l)) break;
+    if (skip.test(l) || /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), /.test(l)) continue;
+    out.push(l.replace(/…\s*$/, ''));
+  }
+  const text = out.join(' ').replace(/\s+/g, ' ').trim();
+  return text.length > 280 ? text.slice(0, 277).replace(/\s+\S*$/, '') + '…' : text;
+}
+function cleanLink(href) {
+  try {
+    const u = new URL(href);
+    ['__cft__[0]', '__tn__', 'rdid', 'share_url', 'mibextid'].forEach((k) => u.searchParams.delete(k));
+    return u.toString();
+  } catch (e) { return null; }
+}
+async function readNewestPost(p) {
+  const posts = await p.evaluate(() => {
+    const arts = [...document.querySelectorAll('[role="article"]')].filter((a) => !a.parentElement.closest('[role="article"]')).slice(0, 4);
+    return arts.map((a) => ({
+      text: a.innerText || '',
+      links: [...a.querySelectorAll('a[href]')].map((x) => ({href: x.href, text: (x.innerText || '').trim()})),
+      imgs: [...a.querySelectorAll('img')].map((i) => ({src: i.currentSrc || i.src, w: i.naturalWidth || i.width})).filter((i) => /scontent|fbcdn/.test(i.src) && i.w >= 150)
+    }));
+  }).catch(() => []);
+  let best = null;
+  for (const a of posts) {
+    const postLink = a.links.find((l) => /story_fbid|\/posts\/|\/reel\/|\/videos\/|\/permalink/.test(l.href));
+    const date = postDate((a.text.match(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), [A-Z][a-z]+ \d{1,2}, \d{4}/) || [])[0] || '') ||
+                 (postLink ? postDate(postLink.text) : null);
+    if (!date) continue;
+    const cand = {date, text: cleanPostText(a.text), url: postLink ? cleanLink(postLink.href) : null, image: a.imgs.length ? a.imgs[0].src : null};
+    if (!best || cand.date > best.date) best = cand;
+  }
+  return best;
 }
 
 // ---------- page readers ----------
@@ -111,8 +156,10 @@ async function readFB(ctx, url) {
       if (fm) {
         const name = (await p.locator('h1').first().innerText().catch(() => '')).replace(/\s*Verified account\s*$/i, '').trim();
         const whens = await p.locator('a[href*="story_fbid"], a[href*="/posts/"], a[href*="/reel/"], a[href*="/videos/"]').allInnerTexts().catch(() => []);
-        const dates = whens.map((w) => postDate(w)).filter(Boolean).sort();
-        return {status: 'Public page', name: name || desc.split('.')[0], followers: num(fm[1]), followersShown: fm[1], lastPost: dates.length ? dates[dates.length - 1] : null, page: fbCanonical(p.url())};
+        const post = await readNewestPost(p);
+        const dates = whens.map((w) => postDate(w)).concat(post ? [post.date] : []).filter(Boolean).sort();
+        const lastPost = dates.length ? dates[dates.length - 1] : null;
+        return {status: 'Public page', name: name || desc.split('.')[0], followers: num(fm[1]), followersShown: fm[1], lastPost, post: post && post.date === lastPost ? post : null, page: fbCanonical(p.url())};
       }
       last = {status: /log in|login/i.test(body) ? 'Login wall' : 'Could not read'};
     } catch (e) { last = {status: 'Could not read'}; } finally { await p.close(); }
@@ -146,7 +193,7 @@ async function main() {
     const xu = (d['X (Twitter) Page'] || '').split('?')[0];
     const fu = d['Facebook Page'] || '';
     if (!/^https?:\/\//.test(xu) && !/^https?:\/\//.test(fu)) continue;
-    const r = {Discom: d['Discom'], Division: d['Division'], 'X Handle': null, 'X Status': null, 'X Followers': null, 'X Following': null, 'X Joined': null, 'FB Name': null, 'FB Status': null, 'FB Followers': null, 'FB Last Post': null, 'FB Seen': null, 'FB Page': null};
+    const r = {Discom: d['Discom'], Division: d['Division'], 'X Handle': null, 'X Status': null, 'X Followers': null, 'X Following': null, 'X Joined': null, 'FB Name': null, 'FB Status': null, 'FB Followers': null, 'FB Last Post': null, 'FB Seen': null, 'FB Page': null, 'FB Post Text': null, 'FB Post URL': null, 'FB Post Image': null};
     if (/^https?:\/\//.test(xu)) {
       r['X Handle'] = '@' + xu.replace(/\/+$/, '').split('/').pop();
       const x = xBlocked() ? {status: 'Could not read'} : await readX(ctx, xu);
@@ -166,12 +213,17 @@ async function main() {
       const p = prevOf(d);
       const keepPublic = blocked(f.status) && p['FB Status'] === 'Public page' && recent(p['FB Seen'] || today);
       if (keepPublic || (f.status === 'Could not read' && p['FB Status'])) {
-        Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null, 'FB Seen': p['FB Seen'] ?? null, 'FB Page': p['FB Page'] ?? fbCanonical(fu)});
+        Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null, 'FB Seen': p['FB Seen'] ?? null, 'FB Page': p['FB Page'] ?? fbCanonical(fu), 'FB Post Text': p['FB Post Text'] ?? null, 'FB Post URL': p['FB Post URL'] ?? null, 'FB Post Image': p['FB Post Image'] ?? null});
       } else {
         let lastPost = f.lastPost ?? null;
         if (f.status === 'Public page' && p['FB Last Post'] && (!lastPost || p['FB Last Post'] > lastPost)) lastPost = p['FB Last Post'];
         const page = f.page || (f.status === 'Public page' || f.status === 'Login wall' ? (fbCanonical(fu) || p['FB Page'] || null) : null);
-        Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': lastPost, 'FB Seen': f.status === 'Public page' ? today : null, 'FB Page': page});
+        const fresh = f.post && f.post.date === lastPost;
+        const keepOld = !fresh && p['FB Last Post'] === lastPost;
+        Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': lastPost, 'FB Seen': f.status === 'Public page' ? today : null, 'FB Page': page,
+          'FB Post Text': fresh ? (f.post.text || null) : keepOld ? (p['FB Post Text'] ?? null) : null,
+          'FB Post URL': fresh ? (f.post.url || null) : keepOld ? (p['FB Post URL'] ?? null) : null,
+          'FB Post Image': fresh ? (f.post.image || null) : keepOld ? (p['FB Post Image'] ?? null) : null});
       }
     }
     console.log(r.Division, '|', r['X Status'], r['X Followers'], '|', r['FB Status'], r['FB Followers'], r['FB Last Post']);
@@ -186,7 +238,12 @@ async function main() {
     if (p && (v.status === 'Could not read' || (blocked(v.status) && good(p.Status) && (p.Manual || recent(p.Seen || today))))) { dept.push({...p, Order: d.Order}); continue; }
     let lp = v.lastPost ?? null;
     if (p && p['Last Post'] && good(v.status) && (!lp || p['Last Post'] > lp)) lp = p['Last Post'];
-    dept.push({...d, Name: v.name || d.Name, Status: v.status, Followers: v.followers ?? null, 'Followers Shown': v.followersShown ?? null, Following: v.following ?? null, 'Last Post': lp, Seen: good(v.status) ? today : null});
+    const vf = v.post && v.post.date === lp;
+    const vk = !vf && p && p['Last Post'] === lp;
+    dept.push({...d, Name: v.name || d.Name, Status: v.status, Followers: v.followers ?? null, 'Followers Shown': v.followersShown ?? null, Following: v.following ?? null, 'Last Post': lp, Seen: good(v.status) ? today : null,
+      'Post Text': vf ? (v.post.text || null) : vk ? (p['Post Text'] ?? null) : null,
+      'Post URL': vf ? (v.post.url || null) : vk ? (p['Post URL'] ?? null) : null,
+      'Post Image': vf ? (v.post.image || null) : vk ? (p['Post Image'] ?? null) : null});
   }
   await browser.close();
 

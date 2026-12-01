@@ -175,6 +175,14 @@ body{padding:16px;max-width:1280px;margin:0 auto;box-sizing:border-box}
 .sm-mbody iframe{border:0;background:#fff;border-radius:8px}
 .sm-mfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid #E3E8F2;font-size:12px;color:#64748B}
 .sm-mfoot a{color:#1464D8;font-weight:600;text-decoration:none}
+.sm-post{display:flex;gap:10px;align-items:flex-start;background:#F7FAFF;border:1px solid #DCE8FF;border-radius:12px;padding:8px;text-decoration:none;color:var(--color-fg)}
+.sm-post img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none;background:#E9F2FF}
+.sm-post-b{min-width:0;display:flex;flex-direction:column;gap:3px}
+.sm-post-d{font-size:11px;font-weight:600;color:#1464D8;text-transform:uppercase;letter-spacing:.04em}
+.sm-post-t{font-size:12.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sm-post-l{font-size:11.5px;color:#1464D8;font-weight:600}
+.sm-dp .sm-post{background:rgba(255,255,255,.65);margin-top:4px}
+.sm-dp .sm-post-t{-webkit-line-clamp:2}
 @media print{.sm-seg,.sm-row,.sm-reset{display:none}.sm-cards{grid-template-columns:repeat(3,1fr)}.sm-dc{break-inside:avoid;animation:none}}
 </style>
 <script>// https://d3js.org v7.9.2 Copyright 2010-2026 Mike Bostock
@@ -581,7 +589,10 @@ dash.draw('dept', (el) => {
       pb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
       foot.append(pb);
     }
-    a.append(top, num, lab, foot); el.append(a);
+    a.append(top, num, lab, foot);
+    const dpb = fb ? window.SM_postblock(r['Last Post'], r['Post Text'], null, r['Post Image']) : null;
+    if (dpb) a.append(dpb);
+    el.append(a);
   });
 });
 
@@ -624,6 +635,27 @@ dash.draw('fbfix', (el) => {
   });
   if (!any) { const p = document.createElement('p'); p.className = 'sm-hint'; p.textContent = 'Every division’s Facebook link is a public Page.'; el.append(p); }
 });
+
+/* ---- newest post preview (saved daily) ---- */
+window.SM_postblock = (date, text, url, image) => {
+  if (!text && !image) return null;
+  const ok = /^https:\/\//.test(url || '');
+  const a = document.createElement(ok ? 'a' : 'div'); a.className = 'sm-post';
+  if (ok) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  if (/^https:\/\//.test(image || '')) {
+    const im = document.createElement('img'); im.src = image; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
+    im.addEventListener('error', () => im.remove());
+    a.append(im);
+  }
+  const b = document.createElement('div'); b.className = 'sm-post-b';
+  const d = document.createElement('span'); d.className = 'sm-post-d';
+  d.textContent = 'Latest post' + (date ? ' · ' + d3.timeFormat('%d %b %Y')(new Date(date + 'T00:00:00')) : '');
+  b.append(d);
+  if (text) { const p = document.createElement('span'); p.className = 'sm-post-t'; p.textContent = text; b.append(p); }
+  if (ok) { const l = document.createElement('span'); l.className = 'sm-post-l'; l.textContent = 'View post ↗'; b.append(l); }
+  a.append(b);
+  return a;
+};
 
 /* ---- latest posts pop-up (Facebook Page Plugin) ---- */
 window.SM_posts = (name, sub, pageUrl, openUrl) => {
@@ -857,7 +889,12 @@ dash.draw('cards', (el) => {
     links.append(mkLink(r['X (Twitter) Page'], 'x', has(r['X (Twitter) Page']) ? xHandle(r['X (Twitter) Page']) : ''), mkLink(r['Facebook Page'], 'fb', has(r['Facebook Page']) ? fbLabel(r['Facebook Page']) : ''));
     const ppl = document.createElement('div'); ppl.className = 'sm-people';
     ppl.append(person('Nodal officer', r['Social Media Nodal / ITM'], r['ITM Mobile'], r['ITM Designation']), person('EEE', r['EEE Name'], r['EEE Mobile']));
-    c.append(top, links, window.SM_statline(r), ppl);
+    const hs = dash.data('handle_stats');
+    const hh = hs.status === 'ok' ? hs.data.find((x) => x['Discom'] === r['Discom'] && x['Division'] === r['Division']) : null;
+    const pb = hh ? window.SM_postblock(hh['FB Last Post'], hh['FB Post Text'], hh['FB Post URL'], hh['FB Post Image']) : null;
+    c.append(top, links, window.SM_statline(r));
+    if (pb) c.append(pb);
+    c.append(ppl);
     el.append(c);
   });
 });
