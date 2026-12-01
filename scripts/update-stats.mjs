@@ -101,7 +101,7 @@ async function readFB(ctx, url) {
       const fm = desc.match(/([\d,.]+[KkMm]?) followers?/);
       if (fm) {
         const name = (await p.locator('h1').first().innerText().catch(() => '')).replace(/\s*Verified account\s*$/i, '').trim();
-        const whens = await p.locator('a[href*="story_fbid"], a[href*="/posts/"]').allInnerTexts().catch(() => []);
+        const whens = await p.locator('a[href*="story_fbid"], a[href*="/posts/"], a[href*="/reel/"], a[href*="/videos/"]').allInnerTexts().catch(() => []);
         const dates = whens.map((w) => postDate(w)).filter(Boolean).sort();
         return {status: 'Public page', name: name || desc.split('.')[0], followers: num(fm[1]), followersShown: fm[1], lastPost: dates.length ? dates[dates.length - 1] : null};
       }
@@ -158,7 +158,11 @@ async function main() {
       const keepPublic = blocked(f.status) && p['FB Status'] === 'Public page' && recent(p['FB Seen'] || today);
       if (keepPublic || (f.status === 'Could not read' && p['FB Status'])) {
         Object.assign(r, {'FB Name': p['FB Name'] ?? null, 'FB Status': p['FB Status'], 'FB Followers': p['FB Followers'] ?? null, 'FB Last Post': p['FB Last Post'] ?? null, 'FB Seen': p['FB Seen'] ?? null});
-      } else Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': f.lastPost ?? null, 'FB Seen': f.status === 'Public page' ? today : null});
+      } else {
+        let lastPost = f.lastPost ?? null;
+        if (f.status === 'Public page' && p['FB Last Post'] && (!lastPost || p['FB Last Post'] > lastPost)) lastPost = p['FB Last Post'];
+        Object.assign(r, {'FB Name': f.name ?? null, 'FB Status': f.status, 'FB Followers': f.followers ?? null, 'FB Last Post': lastPost, 'FB Seen': f.status === 'Public page' ? today : null});
+      }
     }
     console.log(r.Division, '|', r['X Status'], r['X Followers'], '|', r['FB Status'], r['FB Followers'], r['FB Last Post']);
     rows.push(r);
@@ -170,7 +174,9 @@ async function main() {
     const p = prevDept.find((q) => q.URL === d.URL);
     const good = (s) => s === 'Public page' || s === 'Active';
     if (p && (v.status === 'Could not read' || (blocked(v.status) && good(p.Status) && (p.Manual || recent(p.Seen || today))))) { dept.push({...p, Order: d.Order}); continue; }
-    dept.push({...d, Name: v.name || d.Name, Status: v.status, Followers: v.followers ?? null, 'Followers Shown': v.followersShown ?? null, Following: v.following ?? null, 'Last Post': v.lastPost ?? null, Seen: good(v.status) ? today : null});
+    let lp = v.lastPost ?? null;
+    if (p && p['Last Post'] && good(v.status) && (!lp || p['Last Post'] > lp)) lp = p['Last Post'];
+    dept.push({...d, Name: v.name || d.Name, Status: v.status, Followers: v.followers ?? null, 'Followers Shown': v.followersShown ?? null, Following: v.following ?? null, 'Last Post': lp, Seen: good(v.status) ? today : null});
   }
   await browser.close();
 
