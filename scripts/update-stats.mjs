@@ -99,7 +99,7 @@ export function tidyPost(s) {
     const who = vb[1].replace(/^[.·•\s]+/, '').trim().slice(0, 60);
     let rest = /Accounts with a verified badge.*?Meta technologies/i.test(t)
       ? t.replace(/^.*?Accounts with a verified badge.*?Meta technologies\.?\s*/i, '')
-      : /Accounts with a verified badge.*?notable people\b/i.test(t) ? t.replace(/^.*?notable people\b(?:\s+across Meta(?: technologies)?)?\.?\s*/i, '') : '';
+      : /Accounts with a verified badge.*?notable (?:people|persons or brands)\b/i.test(t) ? t.replace(/^.*?notable (?:people|persons or brands)\b(?:\s+across Meta(?: technologies)?)?\.?\s*/i, '') : '';
     t = (who ? 'Shared from ' + who + (rest ? ': ' : '') : '') + rest;
   }
   t = t.replace(/\b\d{1,2}:\d{2}\s*\/\s*\d{1,2}:\d{2}\b/g, ' ');
